@@ -39,8 +39,11 @@ void drawMainTerminalHierarchy(const InteriorTextures& interiorTextures, GLuint 
 // Covered boarding platform with ramps, textured wave canopy, and bay signs.
 void drawCoveredBoardingPlatform(const InteriorTextures& textures);
 
-// Ticket & information kiosk with pivot-rotated folding awning.
-void drawTicketKiosk();
+// Bus Dispatch & Operations Booth: opaque architectural shell, roof, sign housing & office interior.
+void drawDispatchBoothStatic(const InteriorTextures& textures);
+
+// Bus Dispatch & Operations Booth: dynamic ceiling light, backlit sign, screens & transparent glass.
+void drawDispatchBoothDynamicAndGlass(const InteriorTextures& textures, float daylight);
 
 // Passenger waiting pavilion with windbreaks, route board, and sloped roof.
 void drawWaitingPavilion();

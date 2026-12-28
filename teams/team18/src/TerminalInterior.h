@@ -13,13 +13,15 @@ struct InteriorTextures {
     GLuint floorTile = 0;
     GLuint busEntrySign = 0;
     GLuint busExitSign = 0;
-    // Phase 3 seamless repeating architectural textures (total 14 of 16 max).
+    // Phase 3 seamless repeating architectural textures (14) + Dispatch Booth textures (2) = 16 of 16 max.
     GLuint asphaltTex = 0;         // 256x256 aggregate asphalt (1 tile = 4 x 4 m)
     GLuint plazaPaverTex = 0;      // 256x256 running-bond stone pavers (1 tile = 3 x 3 m)
     GLuint concreteFacadeTex = 0;  // 256x256 precast concrete facade panels (1 tile = 4 x 4 m)
     GLuint grassTex = 0;           // 256x256 varied lawn grass (1 tile = 5 x 5 m)
     GLuint canopyRibTex = 0;       // 256x256 ribbed membrane for C1 Bezier canopy (u, v)
     GLuint stoneReliefTex = 0;     // 256x256 fluted travertine stone for SoR fountain & tank
+    GLuint dispatchSign = 0;       // 512x128 architectural BUS DISPATCH fascia sign
+    GLuint dispatchOpsAtlas = 0;   // 512x512 atlas: live ops display, timetable, CCTV & console UI
 };
 
 // Creates crisp procedural RGBA textures for signs, screens, floors, roads, facades, and curved surfaces during Zone::init().

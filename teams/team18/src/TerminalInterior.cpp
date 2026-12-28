@@ -1106,6 +1106,112 @@ InteriorTextures createInteriorTextures(Context& ctx) {
         out.stoneReliefTex = c.upload(ctx, true);
     }
 
+    // 15. BUS DISPATCH architectural exterior fascia sign (512x128, non-repeating).
+    {
+        TextureCanvas c(512, 128, {26, 40, 58});
+        c.fillRect(0, 0, 512, 10, {36, 115, 184});        // transit blue top bar
+        c.fillRect(0, 116, 512, 12, {235, 122, 36});      // transit orange bottom bar
+        c.fillRect(10, 16, 492, 94, {20, 32, 46});        // recessed dark slate face
+        // Subtle left-side transit chevron/badge
+        c.fillRect(24, 30, 16, 66, {235, 122, 36});
+        c.fillRect(44, 30, 8, 66, {36, 115, 184});
+        c.drawTextCentered(276, 26, "OPERATIONS OFFICE", 2, {136, 186, 224});
+        c.drawTextCentered(276, 52, "BUS DISPATCH", 5, {244, 246, 248});
+        out.dispatchSign = c.upload(ctx, false);
+    }
+
+    // 16. Bus Dispatch Operations Atlas (512x512, 4 clean panels mapped via UV):
+    //   Top half     (u:0..1,   v:0.5..1.0): Live Bus Operations Board (Bay 1, Bay 2, Status)
+    //   Bottom-left  (u:0..0.5, v:0.0..0.5): Wall-mounted Bus Timetable (Departures/Arrivals)
+    //   Bottom-right-top (u:0.5..1.0, v:0.25..0.5): CCTV 4-camera bay security grid
+    //   Bottom-right-bot (u:0.5..1.0, v:0.0..0.25): Dispatcher desktop console UI
+    {
+        TextureCanvas c(512, 512, {16, 24, 34});
+
+        // --- Panel A (top-down y: 0..256): LIVE BUS OPERATIONS DISPLAY ---
+        c.fillRect(0, 0, 512, 46, {26, 76, 128});
+        c.fillRect(0, 46, 512, 6, {235, 122, 36});
+        c.drawTextCentered(256, 14, "BUS OPERATIONS - LIVE", 3, {245, 248, 250});
+        // Column headers
+        c.fillRect(0, 52, 512, 26, {24, 36, 52});
+        c.drawText(18, 59, "BAY  ROUTE  DEST        TIME", 2, {165, 198, 225});
+        c.drawTextCentered(452, 59, "STATUS", 2, {165, 198, 225});
+        struct OpsRow {
+            const char* text;
+            PixelColor badge;
+            const char* status;
+        };
+        const OpsRow rows[4] = {
+            {"B1   101    N. HARBOR   08:15", {42, 168, 88},  "BOARD"},
+            {"B2   204    PINEWOOD    08:25", {36, 134, 196}, "ROUTE"},
+            {"B1   309    RIVERGATE   08:40", {228, 152, 34}, "ARRIV"},
+            {"B2   112    SUNSET BAY  09:00", {42, 168, 88},  "ONTIM"},
+        };
+        for (int i = 0; i < 4; ++i) {
+            const int ry = 84 + i * 40;
+            c.fillRect(10, ry, 492, 34, (i % 2 == 0) ? PixelColor{22, 34, 48} : PixelColor{28, 42, 58});
+            c.drawText(18, ry + 10, rows[i].text, 2, {232, 238, 244});
+            c.fillRect(410, ry + 5, 84, 24, rows[i].badge);
+            c.drawTextCentered(452, ry + 10, rows[i].status, 2, {250, 252, 254});
+        }
+        c.fillRect(0, 252, 512, 4, {56, 76, 98});
+
+        // --- Panel B (top-down y: 256..512, x: 0..256): PRINTED TIMETABLE BOARD ---
+        c.fillRect(0, 256, 256, 256, {236, 238, 240});
+        c.fillRect(0, 256, 256, 38, {36, 115, 184});
+        c.drawTextCentered(128, 268, "TIMETABLE", 3, {250, 252, 254});
+        c.fillRect(0, 294, 256, 6, {235, 122, 36});
+        c.drawText(14, 310, "DEPARTURES", 2, {28, 52, 82});
+        c.drawText(14, 334, "08:15  101  B1", 2, {42, 48, 56});
+        c.drawText(14, 354, "08:25  204  B2", 2, {42, 48, 56});
+        c.drawText(14, 374, "08:40  309  B1", 2, {42, 48, 56});
+        c.drawText(14, 394, "09:00  112  B2", 2, {42, 48, 56});
+        c.fillRect(12, 418, 232, 3, {150, 162, 174});
+        c.drawText(14, 428, "ARRIVALS", 2, {28, 52, 82});
+        c.drawText(14, 452, "08:10  309  B1", 2, {42, 48, 56});
+        c.drawText(14, 472, "08:30  112  B2", 2, {42, 48, 56});
+        c.fillRect(252, 256, 4, 256, {56, 76, 98});
+
+        // --- Panel C (top-down y: 256..384, x: 256..512): 2x2 CCTV BAY CAMERAS ---
+        const char* camLabels[4] = {"CAM1 BAY1", "CAM2 BAY2", "CAM3 GATE", "CAM4 PLZA"};
+        for (int idx = 0; idx < 4; ++idx) {
+            const int cx = 262 + (idx % 2) * 124;
+            const int cy = 262 + (idx / 2) * 60;
+            c.fillRect(cx, cy, 118, 54, {28, 36, 42});
+            c.fillRect(cx + 2, cy + 2, 114, 36, {48, 62, 68});
+            // Simple bus/road silhouette inside feed
+            c.fillRect(cx + 8, cy + 24, 102, 12, {34, 40, 44});
+            if (idx < 2) {
+                c.fillRect(cx + 26 + idx * 14, cy + 16, 44, 14, idx == 0 ? PixelColor{66, 128, 178} : PixelColor{204, 124, 58});
+            } else {
+                c.fillRect(cx + 20, cy + 18, 76, 6, {128, 138, 144});
+            }
+            c.fillRect(cx + 104, cy + 6, 6, 6, {64, 224, 96});  // live green dot
+            c.drawText(cx + 6, cy + 40, camLabels[idx], 1, {212, 228, 232});
+        }
+
+        // --- Panel D (top-down y: 384..512, x: 256..512): DESKTOP DISPATCH CONSOLE ---
+        c.fillRect(256, 384, 256, 128, {18, 28, 42});
+        c.fillRect(256, 384, 256, 22, {32, 92, 148});
+        c.drawText(266, 390, "DISPATCH CONSOLE", 2, {242, 246, 250});
+        // Route map schematic + active bay status cards
+        c.fillRect(266, 414, 126, 86, {24, 40, 56});
+        c.fillRect(280, 430, 96, 6, {64, 182, 232});
+        c.fillRect(370, 430, 6, 54, {64, 182, 232});
+        c.fillRect(280, 478, 96, 6, {235, 138, 48});
+        c.fillRect(280, 430, 6, 54, {235, 138, 48});
+        c.fillRect(318, 426, 14, 14, {72, 232, 118});
+        c.fillRect(344, 474, 14, 14, {248, 188, 52});
+        c.fillRect(402, 414, 98, 24, {42, 152, 88});
+        c.drawTextCentered(451, 419, "B1 OK", 2, {248, 252, 250});
+        c.fillRect(402, 444, 98, 24, {36, 122, 188});
+        c.drawTextCentered(451, 449, "B2 RUN", 2, {248, 252, 250});
+        c.fillRect(402, 474, 98, 26, {48, 62, 80});
+        c.drawTextCentered(451, 480, "RADIO", 2, {242, 198, 92});
+
+        out.dispatchOpsAtlas = c.upload(ctx, false);
+    }
+
     return out;
 }
 

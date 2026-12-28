@@ -35,7 +35,7 @@ public:
         glNewList(staticExteriorList_, GL_COMPILE);
         drawGroundAndCirculation(ctx.plot(), interiorTextures_);
         drawCoveredBoardingPlatform(interiorTextures_);
-        drawTicketKiosk();
+        drawDispatchBoothStatic(interiorTextures_);
         drawWaitingPavilion();
         drawTerminalSignPylon();
         drawVehicleAccessSigns(interiorTextures_);
@@ -215,7 +215,8 @@ public:
                                   frame.daylight, anim_.terminalDoorSlideM, anim_.conveyorOffsetM,
                                   anim_.conveyorRollerDeg, &terminalDynLists_, &interiorDynLists_);
         drawNightEmissiveOverlays(frame.daylight);
-        drawFountainParticles(anim_, frame.daylight);
+        drawDispatchBoothDynamicAndGlass(interiorTextures_, frame.daylight);
+        // drawFountainParticles(anim_, frame.daylight);
         if (anim_.showNormals && normalLinesList_ != 0) {
             glCallList(normalLinesList_);
         }

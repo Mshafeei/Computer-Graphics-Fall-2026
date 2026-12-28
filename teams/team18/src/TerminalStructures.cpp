@@ -1075,50 +1075,378 @@ void drawCoveredBoardingPlatform(const InteriorTextures& textures) {
     glPopAttrib();
 }
 
-void drawTicketKiosk() {
+namespace {
+
+// Draws a textured XY quad in local space facing +Z (or rotated via caller matrix) with custom UV region.
+void drawTexturedSubQuad(GLuint texId, float w, float h, float u0, float v0, float u1, float v1,
+                         float emissionBoost, float alpha = 1.0f) {
+    glPushAttrib(GL_ENABLE_BIT | GL_LIGHTING_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT);
+    if (texId != 0) {
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, texId);
+        glColor4f(1.0f, 1.0f, 1.0f, alpha);
+    } else {
+        glDisable(GL_TEXTURE_2D);
+        glColor4f(0.18f, 0.34f, 0.52f, alpha);
+    }
+    setEmissionRgb(emissionBoost, emissionBoost, emissionBoost);
+    const float hw = w * 0.5f;
+    const float hh = h * 0.5f;
+    glBegin(GL_QUADS);
+    glNormal3f(0.0f, 0.0f, 1.0f);
+    glTexCoord2f(u0, v0); glVertex3f(-hw, -hh, 0.0f);
+    glTexCoord2f(u1, v0); glVertex3f(hw, -hh, 0.0f);
+    glTexCoord2f(u1, v1); glVertex3f(hw, hh, 0.0f);
+    glTexCoord2f(u0, v1); glVertex3f(-hw, hh, 0.0f);
+    glEnd();
+    clearMaterialEmission();
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glPopAttrib();
+}
+
+// Local-space analog wall clock standing in XY plane facing +Z.
+void drawDispatchWallClock(float cx, float cy, float cz, float radius) {
+    glPushMatrix();
+    glTranslatef(cx, cy, cz);
+    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+    applyMaterialSpec(kMatSteel);
+    setColor(kSteelDark);
+    shapes::cylinder(radius + 0.025f, 0.04f, 12, true);
+    applyMaterialSpec(kMatMatte);
+    setColor({0.95f, 0.95f, 0.93f});
+    glTranslatef(0.0f, 0.042f, 0.0f);
+    shapes::disk(radius, 12);
+    // Hands (~10:10 crisp classic office clock angle)
+    setColor(kSteelDark);
+    glPushMatrix();
+    glRotatef(-35.0f, 0.0f, 1.0f, 0.0f);
+    drawBoxAt(0.0f, 0.005f, -radius * 0.30f, 0.020f, 0.01f, radius * 0.62f);  // minute hand
+    glPopMatrix();
+    glPushMatrix();
+    glRotatef(42.0f, 0.0f, 1.0f, 0.0f);
+    drawBoxAt(0.0f, 0.006f, -radius * 0.22f, 0.024f, 0.01f, radius * 0.44f);  // hour hand
+    glPopMatrix();
+    setColor(kTransitOrange);
+    drawBoxAt(0.0f, 0.008f, 0.0f, 0.032f, 0.01f, 0.032f);
+    glPopMatrix();
+}
+
+}  // namespace
+
+void drawDispatchBoothStatic(const InteriorTextures& textures) {
     glPushAttrib(GL_LIGHTING_BIT);
     glPushMatrix();
     glTranslatef(kKioskCenterX, kPlazaY, kKioskCenterZ);
 
+    // -----------------------------------------------------------------------
+    // 1. Concrete Foundation Plinth, Interior Floor & Rear Structural Wall
+    // -----------------------------------------------------------------------
     applyMaterialSpec(kMatConcrete);
     setColor(kConcreteMid);
-    drawBoxAt(0.0f, 0.0f, 0.0f, 6.4f, 0.16f, 5.4f);
-    setColor(kConcreteLight);
-    drawBoxAt(0.0f, 0.16f, 0.0f, 5.6f, 2.95f, 4.6f);
+    drawBoxAt(0.0f, 0.0f, 0.0f, 6.20f, 0.16f, 5.00f);       // stepped concrete plinth
+    // East entrance exterior landing pad (connects step seamlessly to East plaza)
+    drawBoxAt(3.04f, 0.0f, -1.25f, 0.32f, 0.10f, 1.24f);
 
-    applyMaterialSpec(kMatPlastic);
-    setColor(kTransitBlue);
-    drawBoxAt(-2.85f, 0.16f, 2.35f, 0.36f, 3.10f, 0.36f);
-    drawBoxAt(2.85f, 0.16f, 2.35f, 0.36f, 3.10f, 0.36f);
+    // Interior matte slate office floor (y = 0.18 m top)
+    setColor({0.30f, 0.33f, 0.37f});
+    drawBoxAt(0.0f, 0.16f, 0.0f, 5.44f, 0.02f, 4.24f);
+    // Low knee walls around perimeter (y = 0.16 .. 0.96 m, leaves open panoramic glazing above!)
+    drawTexturedBoxAt(0.0f, 0.16f, 2.13f, 5.60f, 0.80f, 0.14f, 0.25f,
+                      textures.concreteFacadeTex, kMatConcrete, {0.96f, 0.96f, 0.95f});   // Front (+Z) knee wall
+    drawTexturedBoxAt(-2.73f, 0.16f, 0.0f, 0.14f, 0.80f, 4.40f, 0.25f,
+                      textures.concreteFacadeTex, kMatConcrete, {0.96f, 0.96f, 0.95f});   // West (-X) knee wall
+    // East (+X) knee wall (stops at z = -0.68 to leave full open doorway z in [-1.75, -0.75])
+    drawTexturedBoxAt(2.73f, 0.16f, 0.72f, 0.14f, 0.80f, 2.86f, 0.25f,
+                      textures.concreteFacadeTex, kMatConcrete, {0.96f, 0.96f, 0.95f});
+    drawTexturedBoxAt(2.73f, 0.16f, -1.96f, 0.14f, 0.80f, 0.48f, 0.25f,
+                      textures.concreteFacadeTex, kMatConcrete, {0.96f, 0.96f, 0.95f});
+    // Full-height solid textured concrete rear wall (-Z anchor for live operations display)
+    drawTexturedBoxAt(0.0f, 0.16f, -2.13f, 5.64f, 2.90f, 0.16f, 0.25f,
+                      textures.concreteFacadeTex, kMatConcrete, {0.95f, 0.96f, 0.96f});
 
-    applyMaterialSpec(kMatWood);
-    setColor(kWoodWarm);
-    drawBoxAt(0.0f, 1.05f, 2.45f, 4.4f, 0.14f, 0.55f);
-
+    // Subtle interior baseboard trim along rear wall
     applyMaterialSpec(kMatSteel);
-    setColor(kGlassTint);
-    drawBoxAt(-1.15f, 1.19f, 2.32f, 1.8f, 1.25f, 0.08f);
-    drawBoxAt(1.15f, 1.19f, 2.32f, 1.8f, 1.25f, 0.08f);
     setColor(kSteelDark);
-    drawBoxAt(0.0f, 1.19f, 2.33f, 0.18f, 1.25f, 0.12f);
+    drawBoxAt(0.0f, 0.18f, -2.035f, 5.44f, 0.10f, 0.03f);
 
-    drawBoxAt(0.0f, 3.11f, 0.0f, 6.6f, 0.28f, 5.6f);
+    // -----------------------------------------------------------------------
+    // 2. Structural Steel Window Framing, Corner Columns & Blue/Orange Accents
+    // -----------------------------------------------------------------------
+    applyMaterialSpec(kMatSteel);
+    setColor(kSteelDark);
+    // 4 main steel corner columns
+    for (const float sx : {-2.73f, 2.73f}) {
+        for (const float sz : {-2.13f, 2.13f}) {
+            drawBoxAt(sx, 0.16f, sz, 0.18f, 2.90f, 0.18f);
+        }
+    }
+    // Front (+Z) intermediate mullions (frames 3 wide panoramic windows), sill & upper transom
+    drawBoxAt(-0.92f, 0.96f, 2.13f, 0.10f, 1.80f, 0.14f);
+    drawBoxAt(0.92f, 0.96f, 2.13f, 0.10f, 1.80f, 0.14f);
+    drawBoxAt(0.0f, 0.94f, 2.13f, 5.56f, 0.06f, 0.20f);     // exterior stone/steel sill
+    drawBoxAt(0.0f, 2.68f, 2.13f, 5.56f, 0.09f, 0.16f);     // upper window header rail
+    drawBoxAt(0.0f, 2.77f, 2.13f, 5.56f, 0.29f, 0.14f);     // upper concrete/steel spandrel band
+
+    // West (-X) mullions (2 wide windows), sill & header
+    drawBoxAt(-2.73f, 0.96f, 0.0f, 0.14f, 1.80f, 0.10f);
+    drawBoxAt(-2.73f, 0.94f, 0.0f, 0.20f, 0.06f, 4.30f);
+    drawBoxAt(-2.73f, 2.68f, 0.0f, 0.16f, 0.09f, 4.30f);
+    drawBoxAt(-2.73f, 2.77f, 0.0f, 0.14f, 0.29f, 4.30f);
+
+    // East (+X) window mullions & solid frame surrounding side entrance door (z in [-1.75, -0.75])
+    drawBoxAt(2.73f, 0.94f, 0.72f, 0.20f, 0.06f, 2.86f);
+    drawBoxAt(2.73f, 0.96f, -0.68f, 0.16f, 1.80f, 0.12f);   // door front jamb extending to header
+    drawBoxAt(2.73f, 0.16f, -1.78f, 0.16f, 2.60f, 0.12f);   // door rear jamb
+    drawBoxAt(2.73f, 2.68f, 0.0f, 0.16f, 0.09f, 4.30f);
+    drawBoxAt(2.73f, 2.77f, 0.0f, 0.14f, 0.29f, 4.30f);
+    drawBoxAt(2.73f, 2.34f, -1.23f, 0.16f, 0.34f, 1.12f);   // panel above door lintel
+    drawBoxAt(2.73f, 0.16f, -1.96f, 0.14f, 2.60f, 0.44f);   // narrow corner infill behind door
+
+    // Accessible Side Personnel Entrance Door (East side +X, facing plaza walkway)
+    setColor({0.26f, 0.30f, 0.36f});
+    drawBoxAt(2.73f, 0.16f, -1.23f, 0.06f, 2.18f, 0.98f);   // solid insulated steel door leaf
     applyMaterialSpec(kMatPlastic);
     setColor(kTransitOrange);
-    drawBoxAt(0.0f, 3.39f, 2.25f, 4.6f, 0.52f, 0.26f);
+    drawBoxAt(2.77f, 1.04f, -1.23f, 0.02f, 0.07f, 0.88f);   // subtle horizontal push-accent band
+    applyMaterialSpec(kMatSteel);
+    setColor({0.80f, 0.82f, 0.85f});
+    drawBoxAt(2.78f, 1.00f, -0.88f, 0.04f, 0.04f, 0.16f);   // lever door handle
+    // Door rain drip canopy above East entrance
+    setColor(kSteelDark);
+    drawBoxAt(3.04f, 2.46f, -1.23f, 0.56f, 0.06f, 1.38f);
 
-    {
-        const float px = 0.0f;
-        const float py = 2.65f;
-        const float pz = 2.32f;
+    // Subtle Transit Blue architectural corner fins matching main terminal
+    applyMaterialSpec(kMatPlastic);
+    setColor(kTransitBlue);
+    drawBoxAt(-2.86f, 0.16f, 2.13f, 0.12f, 2.90f, 0.24f);
+    drawBoxAt(2.86f, 0.16f, 2.13f, 0.12f, 2.90f, 0.24f);
+
+    // -----------------------------------------------------------------------
+    // 3. Proportional Modern Flat Roof, Practical Overhang & Dispatch Equipment
+    // -----------------------------------------------------------------------
+    applyMaterialSpec(kMatConcrete);
+    setColor(kInteriorCeiling);
+    drawBoxAt(0.0f, 3.00f, 0.0f, 5.48f, 0.06f, 4.28f);      // matte interior ceiling slab
+    applyMaterialSpec(kMatSteel);
+    setColor(kSteelDark);
+    drawBoxAt(0.0f, 3.06f, 0.28f, 6.26f, 0.24f, 5.48f);     // main roof fascia w/ practical 0.65 m front overhang
+    applyMaterialSpec(kMatConcrete);
+    setColor(kConcreteMid);
+    drawBoxAt(0.0f, 3.30f, 0.28f, 6.02f, 0.06f, 5.24f);     // roof membrane cap
+    // Crisp horizontal orange architectural accent stripe along front/side fascia
+    applyMaterialSpec(kMatPlastic);
+    setColor(kTransitOrange);
+    drawBoxAt(0.0f, 3.07f, 3.03f, 6.28f, 0.065f, 0.03f);    // front orange accent
+    drawBoxAt(-3.14f, 3.07f, 0.28f, 0.03f, 0.065f, 5.48f);  // west orange accent
+    drawBoxAt(3.14f, 3.07f, 0.28f, 0.03f, 0.065f, 5.48f);   // east orange accent
+
+    // Subtle rooftop operations cue: compact HVAC unit + VHF dispatch antenna mast
+    applyMaterialSpec(kMatSteel);
+    setColor(kConcreteLight);
+    drawBoxAt(-1.60f, 3.36f, -1.10f, 1.10f, 0.42f, 0.78f);  // rooftop HVAC condenser
+    setColor(kSteelDark);
+    drawBoxAt(-1.60f, 3.44f, -0.70f, 0.74f, 0.26f, 0.03f);  // condenser louver grille
+    drawBoxAt(2.10f, 3.36f, -1.35f, 0.26f, 0.14f, 0.26f);   // antenna base mount
+    glPushMatrix();
+    glTranslatef(2.10f, 3.50f, -1.35f);
+    shapes::cylinder(0.025f, 1.15f, 6, false);              // dispatch VHF mast
+    glPopMatrix();
+
+    // Architectural BUS DISPATCH fascia sign cabinet (mounted cleanly above front roofline)
+    setColor(kSteelDark);
+    drawBoxAt(-1.55f, 3.30f, 2.52f, 0.10f, 0.18f, 0.10f);   // left mounting stanchion
+    drawBoxAt(1.55f, 3.30f, 2.52f, 0.10f, 0.18f, 0.10f);    // right mounting stanchion
+    drawBoxAt(0.0f, 3.38f, 2.50f, 3.96f, 0.76f, 0.18f);     // solid sign cabinet housing
+    applyMaterialSpec(kMatPlastic);
+    setColor(kTransitBlue);
+    drawBoxAt(0.0f, 4.14f, 2.50f, 4.00f, 0.05f, 0.22f);     // subtle top cap lip
+
+    // -----------------------------------------------------------------------
+    // 4. Dispatcher Office Interior (Rear Wall Boards, Workstation, Equipment)
+    // -----------------------------------------------------------------------
+    // 4a. Rear Wall Display Bezels & Analog Clock (all facing +Z -> visible from front street windows!)
+    applyMaterialSpec(kMatSteel);
+    setColor(kSteelDark);
+    drawBoxAt(-0.28f, 1.36f, -2.01f, 2.56f, 1.26f, 0.06f);  // live BUS OPERATIONS display bezel
+    drawBoxAt(-2.14f, 1.36f, -2.02f, 0.96f, 0.96f, 0.04f);  // printed TIMETABLE frame
+    drawBoxAt(1.62f, 1.44f, -2.01f, 1.04f, 0.80f, 0.06f);   // 2x2 CCTV monitor bezel
+    drawDispatchWallClock(1.62f, 2.56f, -2.03f, 0.17f);     // analog office wall clock
+
+    // 4b. Rear-left Steel File & Operations Cabinet (under timetable, clear of aisle)
+    applyMaterialSpec(kMatSteel);
+    setColor({0.38f, 0.42f, 0.48f});
+    drawBoxAt(-2.14f, 0.18f, -1.78f, 0.92f, 1.02f, 0.46f);
+    setColor({0.78f, 0.80f, 0.83f});
+    drawBoxAt(-2.14f, 1.02f, -1.54f, 0.24f, 0.03f, 0.02f);  // top drawer pull
+    drawBoxAt(-2.14f, 0.68f, -1.54f, 0.24f, 0.03f, 0.02f);  // mid drawer pull
+    drawBoxAt(-2.14f, 0.36f, -1.54f, 0.24f, 0.03f, 0.02f);  // lower drawer pull
+    applyMaterialSpec(kMatPlastic);
+    setColor(kTransitBlue);
+    drawBoxAt(-2.36f, 1.20f, -1.78f, 0.10f, 0.26f, 0.28f);  // binder 1
+    setColor(kTransitOrange);
+    drawBoxAt(-2.22f, 1.20f, -1.78f, 0.09f, 0.26f, 0.28f);  // binder 2
+
+    // 4c. West-wall Low Credenza / Printer Station (leaves East door & walkway wide open!)
+    applyMaterialSpec(kMatWood);
+    setColor(kWoodWarm);
+    drawBoxAt(-2.38f, 0.18f, -0.35f, 0.48f, 0.72f, 1.18f);
+    applyMaterialSpec(kMatPlastic);
+    setColor({0.84f, 0.85f, 0.86f});
+    drawBoxAt(-2.38f, 0.90f, -0.50f, 0.36f, 0.22f, 0.42f);  // office printer
+    setColor(kSteelDark);
+    drawBoxAt(-2.20f, 0.96f, -0.50f, 0.03f, 0.08f, 0.24f);  // output tray slot
+
+    // 4d. Dispatcher Workstation L-Desk / Control Counter (facing +Z out panoramic windows)
+    applyMaterialSpec(kMatWood);
+    setColor(kWoodWarm);
+    drawBoxAt(0.0f, 0.86f, 1.14f, 3.16f, 0.055f, 0.78f);    // main desk top (top y = 0.915)
+    drawBoxAt(-1.26f, 0.86f, 0.42f, 0.64f, 0.055f, 0.68f);  // West L-return desk wing
+    applyMaterialSpec(kMatSteel);
+    setColor(kSteelDark);
+    drawBoxAt(0.0f, 0.22f, 1.46f, 3.04f, 0.64f, 0.06f);     // clean front modesty panel
+    drawBoxAt(-1.50f, 0.18f, 1.14f, 0.08f, 0.68f, 0.68f);   // left leg pedestal
+    drawBoxAt(1.50f, 0.18f, 1.14f, 0.08f, 0.68f, 0.68f);    // right leg pedestal
+    drawBoxAt(-1.26f, 0.18f, 0.14f, 0.56f, 0.68f, 0.08f);   // L-wing support leg
+
+    // Dual Computer Monitor Housings & Stands (screens rendered in dynamic pass so they glow gently!)
+    setColor(kSteelDark);
+    for (const float mx : {-0.38f, 0.28f}) {
         glPushMatrix();
-        glTranslatef(px, py, pz);
-        glRotatef(-28.0f, 1.0f, 0.0f, 0.0f);
-        glTranslatef(-px, -py, -pz);
-        setColor(kTransitOrange);
-        drawBoxAt(0.0f, 2.60f, 3.10f, 4.8f, 0.10f, 1.55f);
+        glTranslatef(mx, 0.915f, 1.32f);
+        glRotatef(mx < 0.0f ? -18.0f : 18.0f, 0.0f, 1.0f, 0.0f);
+        drawBoxAt(0.0f, 0.0f, 0.0f, 0.18f, 0.025f, 0.16f);  // stand base
+        drawBoxAt(0.0f, 0.025f, 0.03f, 0.04f, 0.16f, 0.04f); // neck
+        drawBoxAt(0.0f, 0.14f, 0.0f, 0.54f, 0.34f, 0.035f);  // bezel casing
         glPopMatrix();
     }
+    // Keyboard, mouse pad, logbook clipboard, coffee mug & compact desk lamp
+    setColor({0.20f, 0.22f, 0.25f});
+    drawBoxAt(-0.04f, 0.915f, 0.96f, 0.44f, 0.022f, 0.15f); // keyboard
+    drawBoxAt(0.32f, 0.915f, 0.98f, 0.18f, 0.008f, 0.18f);  // mouse pad
+    drawBoxAt(0.32f, 0.923f, 0.98f, 0.06f, 0.025f, 0.10f);  // mouse
+    applyMaterialSpec(kMatPlastic);
+    setColor(kTransitOrange);
+    glPushMatrix();
+    glTranslatef(-0.88f, 0.915f, 1.00f);
+    shapes::cylinder(0.045f, 0.10f, 8, true);               // dispatcher coffee mug
+    glPopMatrix();
+    setColor(kConcreteLight);
+    drawBoxAt(-1.26f, 0.915f, 0.56f, 0.24f, 0.02f, 0.32f);  // dispatch logbook
+    applyMaterialSpec(kMatSteel);
+    setColor(kSteelDark);
+    drawBoxAt(-1.26f, 0.915f, 1.24f, 0.14f, 0.03f, 0.14f);  // desk lamp base
+    drawBoxAt(-1.26f, 0.945f, 1.24f, 0.025f, 0.34f, 0.025f);// lamp stem
+    drawBoxAt(-1.22f, 1.28f, 1.18f, 0.16f, 0.06f, 0.10f);   // lamp shade
+
+    // Communication Radio / Dispatch Console with standing gooseneck microphone
+    applyMaterialSpec(kMatSteel);
+    setColor({0.20f, 0.23f, 0.27f});
+    drawBoxAt(1.04f, 0.915f, 1.18f, 0.56f, 0.14f, 0.30f);   // radio console chassis
+    setColor(kTransitOrange);
+    drawBoxAt(0.86f, 1.055f, 1.14f, 0.045f, 0.02f, 0.045f); // emergency PTT button
+    setColor(kSteelDark);
+    glPushMatrix();
+    glTranslatef(1.22f, 1.055f, 1.22f);
+    glRotatef(-18.0f, 1.0f, 0.0f, 0.0f);
+    shapes::cylinder(0.010f, 0.26f, 5, false);              // gooseneck mic stalk
+    glPopMatrix();
+
+    // 4e. Dispatcher Swivel Office Chair behind desk (facing +Z out the window)
+    setColor(kSteelDark);
+    drawBoxAt(-0.04f, 0.18f, 0.24f, 0.52f, 0.04f, 0.06f);   // star base leg A
+    drawBoxAt(-0.04f, 0.18f, 0.24f, 0.06f, 0.04f, 0.52f);   // star base leg B
+    glPushMatrix();
+    glTranslatef(-0.04f, 0.22f, 0.24f);
+    shapes::cylinder(0.036f, 0.28f, 6, false);              // pneumatic column
+    glPopMatrix();
+    applyMaterialSpec(kMatMatte);
+    setColor({0.18f, 0.21f, 0.25f});
+    drawBoxAt(-0.04f, 0.50f, 0.24f, 0.48f, 0.08f, 0.46f);   // seat cushion
+    glPushMatrix();
+    glTranslatef(-0.04f, 0.58f, 0.02f);
+    glRotatef(-10.0f, 1.0f, 0.0f, 0.0f);
+    drawBoxAt(0.0f, 0.0f, 0.0f, 0.46f, 0.56f, 0.07f);       // contoured mesh backrest
+    glPopMatrix();
+    applyMaterialSpec(kMatPlastic);
+    setColor(kSteelDark);
+    drawBoxAt(-0.30f, 0.66f, 0.24f, 0.05f, 0.05f, 0.30f);   // left armrest
+    drawBoxAt(0.22f, 0.66f, 0.24f, 0.05f, 0.05f, 0.30f);    // right armrest
+
+    glPopMatrix();
+    glPopAttrib();
+}
+
+void drawDispatchBoothDynamicAndGlass(const InteriorTextures& textures, float daylight) {
+    const float nf = computeNightFactor(daylight);
+    glPushAttrib(GL_LIGHTING_BIT | GL_ENABLE_BIT | GL_TEXTURE_BIT);
+    glPushMatrix();
+    glTranslatef(kKioskCenterX, kPlazaY, kKioskCenterZ);
+
+    // 1. Interior ceiling LED light panel (warm occupied office at night, neutral subtle by day)
+    applyMaterialSpec(kMatMatte);
+    setColor(kLampGlow);
+    const float ceilEmit = 0.08f + 0.72f * nf;
+    setEmissionRgb(kEmitLampWarm.r * ceilEmit,
+                   kEmitLampWarm.g * ceilEmit * 0.96f,
+                   kEmitLampWarm.b * ceilEmit * 0.80f);
+    drawBoxAt(0.0f, 2.95f, 0.06f, 3.20f, 0.045f, 0.52f);
+    clearMaterialEmission();
+
+    // 2. Exterior BUS DISPATCH fascia sign face (readable in day, softly backlit at night)
+    glPushMatrix();
+    glTranslatef(0.0f, 3.76f, 2.596f);
+    drawTexturedSubQuad(textures.dispatchSign, 3.80f, 0.68f, 0.0f, 0.0f, 1.0f, 1.0f,
+                        0.08f + 0.54f * nf);
+    glPopMatrix();
+
+    // 3. Prominent Rear-Wall Displays (drawn BEFORE glass so they read crisply from outside!)
+    // 3a. Live BUS OPERATIONS Board (Bay 1, Bay 2, Departures, Arrivals, Status)
+    glPushMatrix();
+    glTranslatef(-0.28f, 1.99f, -1.976f);
+    drawTexturedSubQuad(textures.dispatchOpsAtlas, 2.42f, 1.14f, 0.0f, 0.5f, 1.0f, 1.0f,
+                        0.22f + 0.52f * nf);
+    glPopMatrix();
+    // 3b. Printed Timetable Board (lower emission so it reads like a lit wall chart)
+    glPushMatrix();
+    glTranslatef(-2.14f, 1.84f, -1.996f);
+    drawTexturedSubQuad(textures.dispatchOpsAtlas, 0.86f, 0.86f, 0.0f, 0.0f, 0.5f, 0.5f,
+                        0.04f + 0.24f * nf);
+    glPopMatrix();
+    // 3c. Wall-mounted 2x2 CCTV Bay Camera Display
+    glPushMatrix();
+    glTranslatef(1.62f, 1.84f, -1.976f);
+    drawTexturedSubQuad(textures.dispatchOpsAtlas, 0.94f, 0.70f, 0.5f, 0.25f, 1.0f, 0.5f,
+                        0.20f + 0.50f * nf);
+    glPopMatrix();
+
+    // 4. Dual Desktop Console Screens facing dispatcher (-Z) + glowing radio status LED bar
+    for (const float mx : {-0.38f, 0.28f}) {
+        glPushMatrix();
+        glTranslatef(mx, 1.225f, 1.298f);
+        glRotatef(mx < 0.0f ? -18.0f : 18.0f, 0.0f, 1.0f, 0.0f);
+        glRotatef(180.0f, 0.0f, 1.0f, 0.0f);
+        drawTexturedSubQuad(textures.dispatchOpsAtlas, 0.48f, 0.28f, 0.5f, 0.0f, 1.0f, 0.25f,
+                            0.24f + 0.52f * nf);
+        glPopMatrix();
+    }
+    setColor({0.24f, 0.86f, 0.62f});
+    setEmissionRgb(0.18f * (0.3f + 0.7f * nf), 0.78f * (0.3f + 0.7f * nf), 0.52f * (0.3f + 0.7f * nf));
+    drawBoxAt(1.06f, 1.02f, 1.026f, 0.22f, 0.025f, 0.01f);  // radio frequency readout
+    clearMaterialEmission();
+
+    // 5. Transparent Non-Emissive Architectural Glass Panes (drawn STRICTLY LAST!)
+    constexpr float kBoothGlassAlpha = 0.22f;
+    // Front (+Z) 3 panoramic window panes
+    drawArchitecturalGlassPane(-1.82f, 1.00f, 2.13f, 1.70f, 1.68f, 0.04f, kBoothGlassAlpha);
+    drawArchitecturalGlassPane(0.00f,  1.00f, 2.13f, 1.74f, 1.68f, 0.04f, kBoothGlassAlpha);
+    drawArchitecturalGlassPane(1.82f,  1.00f, 2.13f, 1.70f, 1.68f, 0.04f, kBoothGlassAlpha);
+    // West (-X) 2 side window panes
+    drawArchitecturalGlassPane(-2.73f, 1.00f, -1.04f, 0.04f, 1.68f, 1.98f, kBoothGlassAlpha);
+    drawArchitecturalGlassPane(-2.73f, 1.00f,  1.04f, 0.04f, 1.68f, 1.98f, kBoothGlassAlpha);
+    // East (+X) observation window pane (beside entrance door)
+    drawArchitecturalGlassPane(2.73f,  1.00f,  0.72f, 0.04f, 1.68f, 2.68f, kBoothGlassAlpha);
+    // East personnel door narrow vision glass strip
+    drawArchitecturalGlassPane(2.73f,  1.18f, -1.23f, 0.08f, 0.96f, 0.28f, 0.26f);
 
     glPopMatrix();
     glPopAttrib();
@@ -1660,14 +1988,13 @@ void drawNightEmissiveOverlays(float daylight) {
     drawBoxAt(0.0f, 4.38f, -0.19f, 2.66f, 0.74f, 0.02f);
     glPopMatrix();
 
-    // 4. Ticket Kiosk & Waiting Pavilion glowing header strips
-    // (Central terminal windows remain transparent non-emissive glass; warm night lighting
-    // comes from interior ceiling fixtures visible through the panes.)
+    // 4. Waiting Pavilion glowing header strip
+    // (Dispatch Booth sign, interior ceiling light & screens are drawn in drawDispatchBoothDynamicAndGlass;
+    // central terminal windows remain transparent non-emissive glass.)
     setColor(kEmitLampWarm);
     setEmissionRgb(kEmitLampWarm.r * nf * 0.62f,
                    kEmitLampWarm.g * nf * 0.56f,
                    kEmitLampWarm.b * nf * 0.36f);
-    drawBoxAt(kKioskCenterX, kPlazaY + 3.42f, kKioskCenterZ + 2.39f, 4.4f, 0.42f, 0.02f);
     drawBoxAt(kWaitPavilionX, kPlazaY + 2.25f, kWaitPavilionZ - 1.90f, 2.6f, 0.18f, 0.04f);
 
     glPopAttrib();
