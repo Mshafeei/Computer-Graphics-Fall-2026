@@ -268,6 +268,7 @@ private:
         warm(busLists_.staticBody);
         warm(busLists_.staticNeutral);
         warm(busLists_.staticGlass);
+        warm(busLists_.passengerSeat);
         warm(busLists_.wheelAssembly);
         warm(busLists_.steeringWheel);
         warm(busLists_.doorFrame);

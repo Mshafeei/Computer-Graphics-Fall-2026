@@ -32,11 +32,12 @@ struct BusDoorAnim {
 // Every dynamic transform (bus pose, wheel roll, front steer, steering wheel, door hinge, ramp)
 // remains outside the display lists so all Phase 2 animations and livery colors stay intact.
 struct BusDisplayLists {
-    GLuint staticSkirt = 0;    // lower chassis skirt (uses caller color)
-    GLuint staticBody = 0;     // cabin & front cowl panels (uses caller color)
-    GLuint staticNeutral = 0;  // opaque frame, windows, cockpit (except wheel), lights, axle
-    GLuint staticGlass = 0;    // translucent windshield & driver-side cab glass
-    GLuint wheelAssembly = 0;  // tire torus, rim, hub, cross-spokes (reused 8x/frame)
+    GLuint staticSkirt = 0;    // lower chassis skirt w/ wheel arches & luggage trim (uses caller color)
+    GLuint staticBody = 0;     // aerodynamic shell, roof, rear & window band (uses caller color)
+    GLuint staticNeutral = 0;  // opaque wheel wells, interior cabin, cockpit, bumpers, mirrors, frames
+    GLuint staticGlass = 0;    // translucent curved windshield, side, driver & rear windows
+    GLuint passengerSeat = 0;  // contoured upholstered coach seat (reused 14x per bus in 1+1 rows)
+    GLuint wheelAssembly = 0;  // tire torus, recessed alloy rim, 5-spoke star, hub cap
     GLuint steeringWheel = 0;  // grip rim, alignment band, hub, spokes (reused 2x/frame)
     GLuint doorFrame = 0;      // passenger door hinge post & frame rails (reused 2x/frame)
     GLuint doorSkirt = 0;      // lower painted door skirt (uses caller color)
