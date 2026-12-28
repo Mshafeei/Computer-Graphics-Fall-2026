@@ -304,6 +304,160 @@ void drawTerminalBenchRow() {
     }
 }
 
+// Continuous, closed, watertight low-poly hair cap conforming strictly to the employee's
+// head ellipsoid (rx=0.115, ry=0.135, rz=0.120) with shaped hairline and matte dark-brown finish.
+void drawEmployeeHairCap(float headCenterY) {
+    constexpr float kHeadRx = 0.115f;
+    constexpr float kHeadRy = 0.135f;
+    constexpr float kHeadRz = 0.120f;
+    constexpr int kSlices = 18;
+    constexpr int kRings = 5;  // s = 0 (hairline) .. 1 (crown)
+    constexpr float kTwoPi = 6.28318530718f;
+    constexpr float kHalfPi = 1.57079632679f;
+
+    // Smooth elevation of hairline around head azimuth (theta=0: +Z front, pi/2: +X side, pi: -Z back).
+    auto hairlinePhi = [](float theta) -> float {
+        const float c = std::cos(theta);
+        const float s = std::sin(theta);
+        const float base = 0.02f + 0.48f * c;
+        const float templeDip = -0.05f * (s * s) * (0.5f + 0.5f * c);
+        const float backNeg = c < 0.0f ? -c : 0.0f;
+        const float napeShape = 0.05f * (backNeg * backNeg);
+        return base + templeDip + napeShape;
+    };
+
+    // Real-world hair thickness in metres (>= 9 mm everywhere so head never pokes through).
+    auto hairThickness = [](float theta, float sNorm) -> float {
+        const float c = std::cos(theta);
+        const float smooth = std::sin(sNorm * kHalfPi);
+        const float base = 0.009f + 0.0055f * smooth;
+        const float frontPos = c > 0.0f ? c : 0.0f;
+        const float frontLift = 0.0025f * frontPos * std::pow(sNorm, 0.7f) * (1.0f - 0.35f * sNorm);
+        return base + frontLift;
+    };
+
+    auto evalOuter = [&](float theta, float sNorm) -> glm::vec3 {
+        const float phi0 = hairlinePhi(theta);
+        const float phi = phi0 + sNorm * (kHalfPi - phi0);
+        const float cp = std::cos(phi);
+        const float sp = std::sin(phi);
+        const glm::vec3 u{cp * std::sin(theta), sp, cp * std::cos(theta)};
+        const glm::vec3 headPt{kHeadRx * u.x, kHeadRy * u.y, kHeadRz * u.z};
+        const glm::vec3 grad{u.x / kHeadRx, u.y / kHeadRy, u.z / kHeadRz};
+        const float t = hairThickness(theta, sNorm);
+        return headPt + t * glm::normalize(grad);
+    };
+
+    auto evalOuterNormal = [&](float theta, float sNorm) -> glm::vec3 {
+        const float epsT = 0.01f;
+        const float epsS = 0.01f;
+        const float s0 = std::max(0.0f, sNorm - epsS);
+        const float s1 = std::min(1.0f, sNorm + epsS);
+        const glm::vec3 pT = evalOuter(theta + epsT, sNorm) - evalOuter(theta - epsT, sNorm);
+        const glm::vec3 pS = evalOuter(theta, s1) - evalOuter(theta, s0);
+        glm::vec3 n = glm::cross(pT, pS);
+        const float len = glm::length(n);
+        if (len < 1e-6f) {
+            return glm::vec3(0.0f, 1.0f, 0.0f);
+        }
+        n /= len;
+        if (glm::dot(n, evalOuter(theta, sNorm)) < 0.0f) {
+            n = -n;
+        }
+        return n;
+    };
+
+    auto evalInnerRim = [&](float theta) -> glm::vec3 {
+        const float phi0 = hairlinePhi(theta);
+        const float cp = std::cos(phi0);
+        const float sp = std::sin(phi0);
+        const glm::vec3 u{cp * std::sin(theta), sp, cp * std::cos(theta)};
+        // Tucked slightly inside head ellipsoid so hairline sits flush with zero air gap.
+        return 0.965f * glm::vec3{kHeadRx * u.x, kHeadRy * u.y, kHeadRz * u.z};
+    };
+
+    glm::vec3 outerPos[kRings][kSlices];
+    glm::vec3 outerNrm[kRings][kSlices];
+    glm::vec3 innerRim[kSlices];
+
+    for (int i = 0; i < kSlices; ++i) {
+        const float theta = kTwoPi * static_cast<float>(i) / static_cast<float>(kSlices);
+        innerRim[i] = evalInnerRim(theta);
+        for (int j = 0; j < kRings - 1; ++j) {
+            const float sNorm = static_cast<float>(j) / static_cast<float>(kRings - 1);
+            outerPos[j][i] = evalOuter(theta, sNorm);
+            outerNrm[j][i] = evalOuterNormal(theta, sNorm);
+        }
+    }
+    const glm::vec3 crownPos = evalOuter(0.0f, 1.0f);
+    const glm::vec3 crownNrm{0.0f, 1.0f, 0.0f};
+
+    glPushAttrib(GL_LIGHTING_BIT);
+    applyMaterialSpec(kMatMatte);
+    setColor(kHairDark);
+
+    glPushMatrix();
+    glTranslatef(0.0f, headCenterY, 0.0f);
+
+    // Outer smooth sculpted hair shell (CCW outward winding)
+    glBegin(GL_QUADS);
+    for (int j = 0; j < kRings - 2; ++j) {
+        for (int i = 0; i < kSlices; ++i) {
+            const int iNext = (i + 1) % kSlices;
+            const glm::vec3& p0 = outerPos[j][i];
+            const glm::vec3& p1 = outerPos[j][iNext];
+            const glm::vec3& p2 = outerPos[j + 1][iNext];
+            const glm::vec3& p3 = outerPos[j + 1][i];
+            const glm::vec3& n0 = outerNrm[j][i];
+            const glm::vec3& n1 = outerNrm[j][iNext];
+            const glm::vec3& n2 = outerNrm[j + 1][iNext];
+            const glm::vec3& n3 = outerNrm[j + 1][i];
+            glNormal3f(n0.x, n0.y, n0.z); glVertex3f(p0.x, p0.y, p0.z);
+            glNormal3f(n1.x, n1.y, n1.z); glVertex3f(p1.x, p1.y, p1.z);
+            glNormal3f(n2.x, n2.y, n2.z); glVertex3f(p2.x, p2.y, p2.z);
+            glNormal3f(n3.x, n3.y, n3.z); glVertex3f(p3.x, p3.y, p3.z);
+        }
+    }
+    glEnd();
+
+    // Rounded crown cap closing the top pole cleanly
+    glBegin(GL_TRIANGLES);
+    const int topRing = kRings - 2;
+    for (int i = 0; i < kSlices; ++i) {
+        const int iNext = (i + 1) % kSlices;
+        const glm::vec3& p0 = outerPos[topRing][i];
+        const glm::vec3& p1 = outerPos[topRing][iNext];
+        const glm::vec3& n0 = outerNrm[topRing][i];
+        const glm::vec3& n1 = outerNrm[topRing][iNext];
+        glNormal3f(n0.x, n0.y, n0.z); glVertex3f(p0.x, p0.y, p0.z);
+        glNormal3f(n1.x, n1.y, n1.z); glVertex3f(p1.x, p1.y, p1.z);
+        glNormal3f(crownNrm.x, crownNrm.y, crownNrm.z); glVertex3f(crownPos.x, crownPos.y, crownPos.z);
+    }
+    glEnd();
+
+    // Sharp-edge watertight hairline bevel rim tucked seamlessly into the scalp
+    glBegin(GL_QUADS);
+    for (int i = 0; i < kSlices; ++i) {
+        const int iNext = (i + 1) % kSlices;
+        const glm::vec3& a = innerRim[i];
+        const glm::vec3& b = innerRim[iNext];
+        const glm::vec3& c = outerPos[0][iNext];
+        const glm::vec3& d = outerPos[0][i];
+        glm::vec3 fn = glm::cross(b - a, d - a);
+        const float len = glm::length(fn);
+        fn = len > 1e-6f ? (fn / len) : glm::vec3(0.0f, -1.0f, 0.0f);
+        glNormal3f(fn.x, fn.y, fn.z);
+        glVertex3f(a.x, a.y, a.z);
+        glVertex3f(b.x, b.y, b.z);
+        glVertex3f(c.x, c.y, c.z);
+        glVertex3f(d.x, d.y, d.z);
+    }
+    glEnd();
+
+    glPopMatrix();
+    glPopAttrib();
+}
+
 // Stylized static human figure standing or seated on an office chair (y = 0 base, facing +z).
 void drawStylizedPerson(bool seated, const Rgb& vestColor, float rightShoulderDeg, float rightElbowDeg,
                         float leftShoulderDeg, float leftElbowDeg) {
@@ -344,13 +498,8 @@ void drawStylizedPerson(bool seated, const Rgb& vestColor, float rightShoulderDe
     shapes::sphere(1.0f, 10, 6);
     glPopMatrix();
 
-    // Hair cap
-    setColor(kHairDark);
-    glPushMatrix();
-    glTranslatef(0.0f, hipY + 0.77f, -0.015f);
-    glScalef(0.12f, 0.08f, 0.125f);
-    shapes::sphere(1.0f, 10, 6);
-    glPopMatrix();
+    // Sculpted hair cap conforming to head ellipsoid (head center y = hipY + 0.72)
+    drawEmployeeHairCap(hipY + 0.72f);
 
     // Articulated arms (shoulder -> upper arm -> elbow -> forearm -> hand)
     auto drawArm = [&](float xOffset, float shoulderDeg, float elbowDeg) {
