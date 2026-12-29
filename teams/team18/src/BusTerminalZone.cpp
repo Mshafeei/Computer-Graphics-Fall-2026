@@ -216,7 +216,7 @@ public:
                                   anim_.conveyorRollerDeg, &terminalDynLists_, &interiorDynLists_);
         drawNightEmissiveOverlays(frame.daylight);
         drawDispatchBoothDynamicAndGlass(interiorTextures_, frame.daylight);
-        // drawFountainParticles(anim_, frame.daylight);
+        drawFountainParticles(anim_, frame.daylight); 
         if (anim_.showNormals && normalLinesList_ != 0) {
             glCallList(normalLinesList_);
         }

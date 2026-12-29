@@ -266,7 +266,7 @@ struct LightSpec {
 constexpr LightSpec kLightArrivalCanopy{
     {0.0f, 4.10f, kWelcomeCanopyCenterZ, 1.0f},
     {0.09f, 0.08f, 0.06f, 1.0f},
-    {0.95f, 0.84f, 0.62f, 1.0f},
+    {0.28f, 0.24f, 0.16f, 1.0f},
     {0.85f, 0.76f, 0.58f, 1.0f},
     1.0f, 0.045f, 0.008f,
 };
@@ -276,7 +276,7 @@ constexpr LightSpec kLightArrivalCanopy{
 constexpr LightSpec kLightFountainCool{
     {kFountainLightX, kFountainLightY, kFountainLightZ, 1.0f},
     {0.08f, 0.10f, 0.12f, 1.0f},
-    {0.76f, 0.88f, 1.00f, 1.0f},
+    {0.22f, 0.28f, 0.34f, 1.0f},
     {0.82f, 0.90f, 1.00f, 1.0f},
     1.0f, 0.060f, 0.012f,
 };
@@ -303,7 +303,7 @@ constexpr LightSpec kLightBusHeadlight{
 constexpr LightSpec kLightTerminalInterior{
     {0.0f, kTerminalPlinthY + 3.30f, kTerminalCenterZ, 1.0f},
     {0.10f, 0.09f, 0.07f, 1.0f},
-    {0.92f, 0.82f, 0.66f, 1.0f},
+    {0.28f, 0.24f, 0.18f, 1.0f},
     {0.72f, 0.65f, 0.54f, 1.0f},
     1.0f, 0.050f, 0.008f,
 };
